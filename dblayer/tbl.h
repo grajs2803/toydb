@@ -5,6 +5,7 @@
 #define VARCHAR 1
 #define INT     2
 #define LONG    3
+#define SHORT   4
 
 typedef char byte;
 
@@ -43,5 +44,7 @@ typedef void (*ReadFunc)(void *callbackObj, RecId rid, byte *row, int len);
 
 void
 Table_Scan(Table *tbl, void *callbackObj, ReadFunc callbackfn);
+
+int  getLen(int slot, byte *pageBuf)
 
 #endif

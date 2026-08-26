@@ -6,6 +6,10 @@
 #include "tbl.h"
 #include "codec.h"
 #include "../pflayer/pf.h"
+#include <fcntl.h>
+#include <sys/types.h>
+#include <sys/stat.h>
+
 # define SLOT_SIZE 8
 #define SLOT_COUNT_OFFSET 4
 #define checkerr(err) {if (err < 0) {PF_PrintError(); exit(EXIT_FAILURE);}}
@@ -56,23 +60,27 @@ return offset-8-(getNumSlots(pageBuf)*8);
 int
 Table_Open(char *dbname, Schema *schema, bool overwrite, Table **ptable)
 {
-    //UNIMPLEMENTED;
+
     // Initialize PF, create PF file,
     PF_Init();
     // allocate Table structure  and initialize and return via ptable
     // The Table structure only stores the schema. The current functionality
     // does not really need the schema, because we are only concentrating
     // on record storage.
+    int file_des;
     if(overwrite) {
         int err_Val= PF_DestroyFile(dbname);
         if(err_Val!=PFE_OK && err_Val!=PFE_UNIX){
-            //Error
-            exit(err_Val);
+            
+            checkerr(err_Val);
         }
+        int err_Val= PF_CreateFile(dbname);
+        if(err_Val<0 ) //Handle Error
+        file_des= PF_OpenFile(dbname);
+    }else{
+        file_des= PF_OpenFile(dbname);
     }
-    int err_Val= PF_CreateFile(dbname);
-    checkerr(err_Val);
-    int file_des= PF_OpenFile(dbname);
+
     if(file_des<0){
         //Error
         exit(file_des);
@@ -95,7 +103,6 @@ Table_Open(char *dbname, Schema *schema, bool overwrite, Table **ptable)
 
 void
 Table_Close(Table *tbl) {
-    //UNIMPLEMENTED;
     // Unfix any dirty pages, close file.
 
     int err= PF_CloseFile(tbl->fd);

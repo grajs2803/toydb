@@ -9,82 +9,177 @@
 #include "tbl.h"
 #include "util.h"
 
-#define checkerr(err) {if (err < 0) {PF_PrintError(); exit(1);}}
+#define checkerr(err)        \
+    {                        \
+        if (err < 0)         \
+        {                    \
+            PF_PrintError(); \
+            exit(1);         \
+        }                    \
+    }
 
 #define MAX_PAGE_SIZE 4000
-
 
 #define DB_NAME "data.db"
 #define INDEX_NAME "data.db.0"
 #define CSV_NAME "data.csv"
 
-
 /*
 Takes a schema, and an array of strings (fields), and uses the functionality
 in codec.c to convert strings into compact binary representations
  */
-int
-encode(Schema *sch, char **fields, byte *record, int spaceLeft) {
-    UNIMPLEMENTED;
+int encode(Schema *sch, char **fields, byte *record, int spaceLeft)
+{
     // for each field
     //    switch corresponding schema type is
     //        VARCHAR : EncodeCString
     //        INT : EncodeInt
     //        LONG: EncodeLong
     // return the total number of bytes encoded into record
+    ColumnDesc **iter = sch->columns;
+    int i = 0;
+    int length = 0, currVal = 0;
+    while (iter[i] != NULL && spaceLeft > 0)
+    {
+        switch ((iter[i])->type)
+        {
+        case 1:
+            currVal = EncodeCString(fields[i], record + length, strlen(fields[i]));
+            break;
+        case 2:
+            int val = atoi(fields[i]);
+            currVal = EncodeInt(val, record + length);
+            break;
+        case 3:
+            long val = atol(fields[i]);
+            currVal = EncodeLong(val, record + length);
+            break;
+        case 4:
+            short val = atoi(fields[i]);
+            currVal = EncodeShort(val, record + length);
+            break;
+        default:
+            break;
+        }
+        spaceLeft -= currVal;
+        length += currVal;
+        i++;
+    }
+    return length;
 }
 
 Schema *
-loadCSV() {
+loadCSV()
+{
     // Open csv file, parse schema
     FILE *fp = fopen(CSV_NAME, "r");
-    if (!fp) {
-	perror("data.csv could not be opened");
+    if (!fp)
+    {
+        perror("data.csv could not be opened");
         exit(EXIT_FAILURE);
     }
 
     char buf[MAX_LINE_LEN];
     char *line = fgets(buf, MAX_LINE_LEN, fp);
-    if (line == NULL) {
-	fprintf(stderr, "Unable to read data.csv\n");
-	exit(EXIT_FAILURE);
+    if (line == NULL)
+    {
+        fprintf(stderr, "Unable to read data.csv\n");
+        exit(EXIT_FAILURE);
     }
 
     // Open main db file
     Schema *sch = parseSchema(line);
     Table *tbl;
 
-    UNIMPLEMENTED;
+    int err = Table_Open(DB_NAME, sch, 1, &tbl);
+    if (err < 0)
+        checkerr(err);
+
+    // index schema
+    Schema *index_schema = malloc(sizeof(Schema));
+
+    if (index_schema == NULL)
+    {
+        Table_Close(tbl);
+        fclose(fp);
+        exit(EXIT_FAILURE);
+    }
+    index_schema->numColumns = 2;
+    index_schema->columns = malloc(sizeof(ColumnDesc *) * 2);
+    if (index_schema->columns == NULL)
+    {
+        free(index_schema);
+        Table_Close(tbl);
+        fclose(fp);
+        exit(EXIT_FAILURE);
+    }
+    index_schema->columns[0] = malloc(sizeof(ColumnDesc));
+    index_schema->columns[1] = malloc(sizeof(ColumnDesc));
+    if (index_schema->columns[0] == NULL || index_schema->columns[1] == NULL)
+    {
+
+        free(index_schema->columns[0]);
+        free(index_schema->columns[1]);
+        free(index_schema->columns);
+
+        Table_Close(tbl);
+        fclose(fp);
+        exit(EXIT_FAILURE);
+    }
+    index_schema->columns[0]->name = strdup("Population");
+    index_schema->columns[0]->type = INT;
+    index_schema->columns[1]->name = strdup("RecId");
+    index_schema->columns[1]->type = INT;
+
+    // index table
+    Table *index_tbl;
+    err = Table_Open(INDEX_NAME, index_schema, 1, &index_tbl);
+    if (err < 0)
+    {
+        checkerr(err);
+        Table_Close(tbl);
+        fclose(fp);
+        exit(EXIT_FAILURE);
+    }
 
     char *tokens[MAX_TOKENS];
     char record[MAX_PAGE_SIZE];
 
-    while ((line = fgets(buf, MAX_LINE_LEN, fp)) != NULL) {
-	int n = split(line, ",", tokens);
-	assert (n == sch->numColumns);
-	int len = encode(sch, tokens, record, sizeof(record));
-	RecId rid;
+    while ((line = fgets(buf, MAX_LINE_LEN, fp)) != NULL)
+    {
+        int n = split(line, ",", tokens);
+        assert(n == sch->numColumns);
 
-	UNIMPLEMENTED;
+        // table record
+        int len = encode(sch, tokens, record, sizeof(record));
 
-	printf("%d %s\n", rid, tokens[0]);
+        RecId rid;
+        err = Table_Insert(tbl, record, len, &rid); // inserting into table
+        if (err < 0)
+        {
+            checkerr(err);
+        }
 
-	// Indexing on the population column 
-	int population = atoi(tokens[2]);
+        // Indexing on the population column
+        int population = atoi(tokens[2]);
+        // Use the population field as the field to index on
+        char indexRec[sizeof(int) + sizeof(RecId)];
+        memcpy(indexRec, &population, sizeof(population));
+        memcpy(indexRec + sizeof(population), &rid, sizeof(RecId));
 
-	UNIMPLEMENTED;
-	// Use the population field as the field to index on
-	    
-	checkerr(err);
+        RecId index_rid;
+        err = Table_Insert(index_tbl, indexRec, sizeof(indexRec), &index_rid);
+
+        if (err < 0)
+            checkerr(err);
     }
     fclose(fp);
     Table_Close(tbl);
-    err = PF_CloseFile(indexFD);
-    checkerr(err);
+    Table_Close(index_tbl);
     return sch;
 }
 
-int
-main() {
+int main()
+{
     loadCSV();
 }
