@@ -44,20 +44,28 @@ int encode(Schema *sch, char **fields, byte *record, int spaceLeft)
         switch ((iter[i])->type)
         {
         case 1:
+        {
             currVal = EncodeCString(fields[i], record + length, strlen(fields[i]));
             break;
+        }
         case 2:
+        {
             int val = atoi(fields[i]);
             currVal = EncodeInt(val, record + length);
             break;
+        }
         case 3:
+        {
             long val = atol(fields[i]);
             currVal = EncodeLong(val, record + length);
             break;
+        }
         case 4:
+        {
             short val = atoi(fields[i]);
             currVal = EncodeShort(val, record + length);
             break;
+        }
         default:
             break;
         }
