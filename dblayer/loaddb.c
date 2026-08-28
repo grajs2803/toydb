@@ -39,8 +39,7 @@ int encode(Schema *sch, char **fields, byte *record, int spaceLeft)
     ColumnDesc **iter = sch->columns;
     int i = 0;
     int length = 0, currVal = 0;
-    while (iter[i] != NULL && spaceLeft > 0)
-    {
+     for (int i = 0; i < sch->numColumns && spaceLeft > 0; i++) {
         switch ((iter[i])->type)
         {
         case 1:
@@ -65,11 +64,10 @@ int encode(Schema *sch, char **fields, byte *record, int spaceLeft)
             break;
         }
         default:
-            break;
+            return -1;
         }
-        spaceLeft -= currVal;
         length += currVal;
-        i++;
+        spaceLeft -= currVal;
     }
     return length;
 }
@@ -196,5 +194,6 @@ loadCSV()
 
 int main()
 {
+    PF_Init();
     loadCSV();
 }

@@ -36,7 +36,7 @@ void setNthSlotOffset(int slot, char* pageBuf,int value){
  *offset= value;
 }
 void setNthSlotLength(int slot, char* pageBuf,int length){
- int* len= (int*) (pageBuf +8+ slot*SLOT_SIZE);
+ int* len= (int*) (pageBuf +8+ slot*SLOT_SIZE+4);
  *len= length;
 }
 int getFreeSpaceOffset(char * pageBuf){
@@ -62,7 +62,6 @@ Table_Open(char *dbname, Schema *schema, bool overwrite, Table **ptable)
 {
 
     // Initialize PF, create PF file,
-    PF_Init();
     // allocate Table structure  and initialize and return via ptable
     // The Table structure only stores the schema. The current functionality
     // does not really need the schema, because we are only concentrating
@@ -152,7 +151,7 @@ Table_Insert(Table *tbl, byte *record, int len, RecId *rid) {
     }
             int numpage;
             char * newPageBuff;
-            PF_AllocPage(tbl->fd,&numpage,&newPageBuff);
+            err=PF_AllocPage(tbl->fd,&numpage,&newPageBuff);
             if (err < 0)
             checkerr(err);
 
