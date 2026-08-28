@@ -1,3 +1,10 @@
 pf.pdf
 am.pdf
 *.o
+data.db
+data.db.0
+dumpdb
+loaddb
+testpf
+testhash
+*.out
