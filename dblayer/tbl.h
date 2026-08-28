@@ -45,6 +45,8 @@ typedef void (*ReadFunc)(void *callbackObj, RecId rid, byte *row, int len);
 void
 Table_Scan(Table *tbl, void *callbackObj, ReadFunc callbackfn);
 
-int  getLen(int slot, byte *pageBuf)
+int  getLen(int slot, byte *pageBuf);
+
+int getNthSlotOffset(int slot, byte *pageBuf);
 
 #endif

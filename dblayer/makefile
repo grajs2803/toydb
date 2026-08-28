@@ -1,5 +1,5 @@
 CC=cc
-CFLAGS = -g
+CFLAGS = -g -std=gnu99
 OBJS=tbl.o codec.o util.o ../pflayer/pflayer.a ../amlayer/amlayer.a
 
 all: dumpdb loaddb 
