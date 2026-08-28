@@ -44,20 +44,26 @@ int encode(Schema *sch, char **fields, byte *record, int spaceLeft)
         switch ((iter[i])->type)
         {
         case 1:
-            currVal = EncodeCString(fields[i], record + length, strlen(fields[i]));
+            currVal = EncodeCString(fields[i], record + length, spaceLeft);
             break;
         case 2:
+        {
             int val = atoi(fields[i]);
             currVal = EncodeInt(val, record + length);
             break;
+        }
         case 3:
+        {
             long val = atol(fields[i]);
             currVal = EncodeLong(val, record + length);
             break;
+        }
         case 4:
+        {
             short val = atoi(fields[i]);
             currVal = EncodeShort(val, record + length);
             break;
+        }
         default:
             break;
         }
@@ -136,10 +142,9 @@ loadCSV()
     err = Table_Open(INDEX_NAME, index_schema, 1, &index_tbl);
     if (err < 0)
     {
-        checkerr(err);
         Table_Close(tbl);
         fclose(fp);
-        exit(EXIT_FAILURE);
+        checkerr(err);
     }
 
     char *tokens[MAX_TOKENS];
@@ -161,7 +166,17 @@ loadCSV()
         }
 
         // Indexing on the population column
-        int population = atoi(tokens[2]);
+        int popIdx = -1;
+        for (int i = 0; i < sch->numColumns; i++)
+        {
+            if (stricmp(sch->columns[i]->name, "Population") == 0)
+            {
+                popIdx = i;
+                break;
+            }
+        }
+        assert(popIdx >= 0);
+        int population = atoi(tokens[popIdx]);
         // Use the population field as the field to index on
         char indexRec[sizeof(int) + sizeof(RecId)];
         memcpy(indexRec, &population, sizeof(population));

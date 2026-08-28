@@ -33,11 +33,11 @@ int  getNthSlotOffset(int slot, char* pageBuf){
 };
 void setNthSlotOffset(int slot, char* pageBuf,int value){
  int* offset= (int*) (pageBuf +8+ slot*SLOT_SIZE);
- offset= value;
+ *offset= value;
 }
 void setNthSlotLength(int slot, char* pageBuf,int length){
- int* offset= (int*) (pageBuf +8+ slot*SLOT_SIZE);
- offset= length;
+ int* len= (int*) (pageBuf +8+ slot*SLOT_SIZE);
+ *len= length;
 }
 int getFreeSpaceOffset(char * pageBuf){
     int* freeSpaceOffset= (int*)(pageBuf);
@@ -74,8 +74,8 @@ Table_Open(char *dbname, Schema *schema, bool overwrite, Table **ptable)
             
             checkerr(err_Val);
         }
-        int err_Val= PF_CreateFile(dbname);
-        if(err_Val<0 ) //Handle Error
+        err_Val= PF_CreateFile(dbname);
+        checkerr(err_Val);
         file_des= PF_OpenFile(dbname);
     }else{
         file_des= PF_OpenFile(dbname);
@@ -95,7 +95,7 @@ Table_Open(char *dbname, Schema *schema, bool overwrite, Table **ptable)
 
     table->schema = schema;
     table->fd= file_des;
-
+    table->lastPageNum = -1; 
     *ptable = table;
     
     return(PFE_OK);
@@ -106,10 +106,7 @@ Table_Close(Table *tbl) {
     // Unfix any dirty pages, close file.
 
     int err= PF_CloseFile(tbl->fd);
-    if (err < 0) {
-        checkerr(err);
-    }
-    free(tbl->schema);
+    if (err < 0) checkerr(err);
     free(tbl);
 }
 
@@ -122,11 +119,15 @@ Table_Insert(Table *tbl, byte *record, int len, RecId *rid) {
     // Update slot and free space index information on top of page.
     int pagenum= tbl->lastPageNum;
     char*pageBuf;
-    int err = PF_GetThisPage(tbl->fd,pagenum,&pageBuf);
-    if(err<0){
-        checkerr(err)
+    int err ;
+    if(pagenum==-1){
+        err=-1;
+    }else{
+        err= PF_GetThisPage(tbl->fd,pagenum,&pageBuf);
     }
 
+    if(err>=0){
+        
         int freeSpace= getFreeSpace(pageBuf);
         if(freeSpace>=len+SLOT_SIZE){
             int newOffset = getFreeSpaceOffset(pageBuf) - len;
@@ -144,9 +145,11 @@ Table_Insert(Table *tbl, byte *record, int len, RecId *rid) {
             // rid = page number + slot number
             *rid = (pagenum << 16) | slot;
 
-            PF_UnfixPage(tbl->fd, pagenum, 1);
+            PF_UnfixPage(tbl->fd, pagenum, TRUE);
             return PFE_OK;
-        }else{
+        }
+        PF_UnfixPage(tbl->fd,pagenum,FALSE);
+    }
             int numpage;
             char * newPageBuff;
             PF_AllocPage(tbl->fd,&numpage,&newPageBuff);
@@ -173,8 +176,6 @@ Table_Insert(Table *tbl, byte *record, int len, RecId *rid) {
 
         
             return PFE_OK;
-        }
-
 
 }
 
@@ -219,23 +220,23 @@ Table_Scan(Table *tbl, void *callbackObj, ReadFunc callbackfn) {
     //          callbackfn(callbackObj, rid, record, recordLen)
     int pagenum;
     char * pagebuf;
-    int err = PF_GetFirstPage(tbl->fd,&pagenum,pagebuf);
+    int err = PF_GetFirstPage(tbl->fd,&pagenum,&pagebuf);
     if(err<0){
-        return err;
+        return ;
     }
     while(err == PFE_OK){
         int numslots= getNumSlots(pagebuf);
         for(int slot= 0;slot<numslots;slot++){
-                char offset0= getNthSlotOffset(slot,pagebuf);
+                int offset0= getNthSlotOffset(slot,pagebuf);
                 int length=getLen(slot,pagebuf);
                 int rid0= pagenum<<16 |slot;
                 char* record= (char *)(pagebuf+offset0);
                 callbackfn(callbackObj,rid0,record,length);
         }
         PF_UnfixPage(tbl->fd,pagenum,0);
-        err= PF_GetNextPage(tbl->fd,pagenum,pagebuf);
+        err= PF_GetNextPage(tbl->fd,pagenum,&pagebuf);
         if(err<0){
-            return err;
+            return ;
         }
     }
 

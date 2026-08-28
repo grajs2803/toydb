@@ -6,6 +6,7 @@
 #include "util.h"
 #include "../pflayer/pf.h"
 #include "../amlayer/am.h"
+
 #define checkerr(err){  if (err < 0)  {  PF_PrintError(); exit(1);} }
 
 void printRow(void *callbackObj, RecId rid, byte *row, int len)
@@ -41,7 +42,7 @@ void printRow(void *callbackObj, RecId rid, byte *row, int len)
         }
         case VARCHAR:
         {
-            int encodedLen = *(short *)cursor;
+            int encodedLen = DecodeShort(cursor);
             char val[encodedLen + 1];
             int strlen = DecodeCString(cursor, val, sizeof(val));
             printf("%s", val);
@@ -75,7 +76,7 @@ void index_scan(Table *tbl, Schema *schema, int indexFD, int op, int value)
         {
             checkerr(err);
         }
-        int numSlots = *(int *)(pageBuff);
+        int numSlots = getNumSlots(pageBuff);
         for (int slot = 0; slot < numSlots; slot++)
         {
             int offset = getNthSlotOffset(slot, pageBuff);
