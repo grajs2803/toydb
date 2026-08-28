@@ -234,7 +234,7 @@ Table_Scan(Table *tbl, void *callbackObj, ReadFunc callbackfn) {
                 callbackfn(callbackObj,rid0,record,length);
         }
         PF_UnfixPage(tbl->fd,pagenum,0);
-        err= PF_GetNextPage(tbl->fd,pagenum,&pagebuf);
+        err= PF_GetNextPage(tbl->fd,&pagenum,&pagebuf);
         if(err<0){
             return ;
         }
